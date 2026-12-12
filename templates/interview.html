@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<h2>Interview Preparation</h2>
+<p>Prepare for HR, technical and project-based interviews.</p>
+
+{% for q in questions %}
+<div class="question-card">
+
+    <h4>{{ loop.index }}. {{ q.question }}</h4>
+    <p><b>Category:</b> {{ q.category }}</p>
+    <p><b>Difficulty:</b> {{ q.difficulty }}</p>
+
+    <details>
+        <summary>View preparation guidance</summary>
+        <p>{{ q.explanation }}</p>
+    </details>
+
+</div>
+{% endfor %}
+
+{% endblock %}
