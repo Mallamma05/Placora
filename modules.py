@@ -8,6 +8,7 @@ from database import get_db
 
 modules = Blueprint('modules', __name__)
 ALLOWED_EXTENSIONS = {'pdf'}
+MAX_RESUME_SIZE = 2 * 1024 * 1024  # 2 MB (for 500 KB use 500 * 1024)
 UPLOAD_FOLDER = os.path.join(os.path.dirname(__file__), 'uploads', 'resumes')
 
 
@@ -98,9 +99,10 @@ def resources():
             file=request.files.get('resume')
             if not file or not file.filename:
                 flash('Choose a PDF resume first.')
-            elif not is_pdf(file.filename):
-                flash('Only PDF resumes are allowed.')
+            elif file.seek(0, os.SEEK_END) > MAX_RESUME_SIZE:
+                flash('Resume is too large. Maximum size is 2 MB.')
             else:
+                file.seek(0)  # go back to the start before saving
                 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
                 filename=f"student_{sid}_{secure_filename(file.filename)}"
                 file.save(os.path.join(UPLOAD_FOLDER, filename))
@@ -155,7 +157,7 @@ def staff_logout():
 def staff_dashboard():
     db=get_db(); cur=db.cursor(dictionary=True)
     cur.execute('SELECT COUNT(*) total FROM students'); students=cur.fetchone()['total']
-    cur.execute('SELECT COUNT(*) total FROM companies'); companies=cur.fetchone()['total']
+    cur.execute('SELECT COUNT(*) total FROM companies WHERE deadline IS NULL OR deadline >= CURDATE()'); companies=cur.fetchone()['total']
     cur.execute("SELECT COUNT(*) total FROM applications WHERE status IN ('Selected','Placed')"); selected=cur.fetchone()['total']
     cur.execute('SELECT a.id,a.status,a.current_round,s.name student_name,c.company_name FROM applications a JOIN students s ON s.id=a.student_id JOIN companies c ON c.id=a.company_id ORDER BY a.applied_at DESC LIMIT 15'); applications=cur.fetchall()
     cur.close(); db.close()
@@ -176,9 +178,29 @@ def manage_companies():
         except Exception as exc:
             db.rollback(); flash(f'Could not add company: {exc}')
         cur.close(); db.close(); return redirect(url_for('modules.manage_companies'))
-    cur.execute('SELECT * FROM companies ORDER BY id DESC'); rows=cur.fetchall(); cur.close(); db.close()
+    cur.execute('SELECT *, (deadline < CURDATE()) AS is_expired FROM companies ORDER BY id DESC'); rows=cur.fetchall(); cur.close(); db.close()
     return render_template('manage_companies.html', companies=rows)
 
+@modules.route('/staff/companies/<int:company_id>/edit', methods=['GET','POST'])
+@staff_required('admin','officer')
+def edit_company(company_id):
+    db=get_db(); cur=db.cursor(dictionary=True)
+    cur.execute('SELECT * FROM companies WHERE id=%s',(company_id,)); company=cur.fetchone()
+    if not company:
+        cur.close(); db.close(); flash('Company drive not found.')
+        return redirect(url_for('modules.manage_companies'))
+    if request.method=='POST':
+        f=request.form
+        try:
+            cur.execute('UPDATE companies SET company_name=%s,job_role=%s,package=%s,eligibility=%s,required_skills=%s,deadline=%s,min_cgpa=%s,allowed_branches=%s,drive_date=%s WHERE id=%s',
+                (f['company_name'],f.get('job_role'),f.get('package'),f.get('eligibility'),f.get('required_skills'),f.get('deadline') or None,f.get('min_cgpa') or None,f.get('allowed_branches'),f.get('drive_date') or None,company_id))
+            db.commit(); flash('Company drive updated.')
+        except Exception as exc:
+            db.rollback(); flash(f'Could not update company: {exc}')
+        cur.close(); db.close()
+        return redirect(url_for('modules.manage_companies'))
+    cur.close(); db.close()
+    return render_template('edit_company.html', company=company)
 
 @modules.route('/staff/application/<int:application_id>', methods=['POST'])
 @staff_required('admin','officer')

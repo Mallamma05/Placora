@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Edit Drive{% endblock %}
+{% block content %}
+<section class="section">
+  <h1>Edit Drive</h1>
+  <div class="card">
+    <form method="POST">
+      <label>Company name</label>
+      <input name="company_name" value="{{ company.company_name }}" required>
+      <label>Job role</label>
+      <input name="job_role" value="{{ company.job_role or '' }}">
+      <label>Package</label>
+      <input name="package" value="{{ company.package or '' }}">
+      <label>Minimum CGPA (0-10)</label>
+      <input type="number" step="0.01" min="0" max="10" name="min_cgpa" value="{{ company.min_cgpa if company.min_cgpa is not none else '' }}">
+      <label>Allowed branches (comma separated; leave blank for all)</label>
+      <input name="allowed_branches" value="{{ company.allowed_branches or '' }}">
+      <label>Required skills</label>
+      <textarea name="required_skills">{{ company.required_skills or '' }}</textarea>
+      <label>Eligibility notes</label>
+      <input name="eligibility" value="{{ company.eligibility or '' }}">
+      <label>Drive date</label>
+      <input type="date" name="drive_date" value="{{ company.drive_date or '' }}">
+      <label>Application deadline</label>
+      <input type="date" name="deadline" value="{{ company.deadline or '' }}">
+      <button class="btn">Save Changes</button>
+      <a class="btn secondary" href="{{ url_for('modules.manage_companies') }}">Cancel</a>
+    </form>
+  </div>
+</section>
+{% endblock %}

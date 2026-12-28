@@ -10,6 +10,13 @@ import os
 app = Flask(__name__)
 app.secret_key = os.environ.get('FLASK_SECRET_KEY', 'change-this-to-a-long-random-secret')
 app.register_blueprint(modules)
+app.config['MAX_CONTENT_LENGTH'] = 5 * 1024 * 1024
+
+
+@app.errorhandler(413)
+def file_too_large(error):
+    flash('Upload is too large. Maximum resume size is 2 MB.')
+    return redirect(url_for('modules.resources'))
 
 # Create only the additional tables/columns for the new modules.
 # Existing student/company/application records are preserved.
@@ -138,7 +145,7 @@ def dashboard():
     student = cursor.fetchone()
 
     cursor.execute(
-        "SELECT COUNT(*) AS total FROM companies"
+        "SELECT COUNT(*) AS total FROM companies WHERE deadline IS NULL OR deadline >= CURDATE()"
     )
     companies = cursor.fetchone()["total"]
 
@@ -326,7 +333,7 @@ def companies():
     db = get_db()
     cursor = db.cursor(dictionary=True)
 
-    cursor.execute("SELECT * FROM companies ORDER BY id DESC")
+    cursor.execute("SELECT * FROM companies WHERE deadline IS NULL OR deadline >= CURDATE() ORDER BY id DESC")
     companies = cursor.fetchall()
 
     cursor.close()
@@ -343,14 +350,14 @@ def apply(company_id):
     cursor = db.cursor(dictionary=True)
 
     cursor.execute(
-        "SELECT * FROM companies WHERE id=%s", (company_id,)
+    "SELECT * FROM companies WHERE id=%s AND (deadline IS NULL OR deadline >= CURDATE())", (company_id,)
     )
     company = cursor.fetchone()
 
     if not company:
         cursor.close()
         db.close()
-        flash("Company not found.")
+        flash("This drive is closed or does not exist.")
         return redirect(url_for("companies"))
 
     if request.method == "POST":
